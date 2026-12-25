@@ -204,8 +204,10 @@ function runSplash(done) {
   document.getElementById('spWord').textContent = STUDIO_NAME;
 
   const img = document.getElementById('spImg');
-  img.addEventListener('load', () => { img.hidden = false; document.getElementById('spWord').hidden = true; });
-  img.addEventListener('error', () => { img.hidden = true; });
+  if (img) {
+    img.addEventListener('load', () => { img.hidden = false; document.getElementById('spWord').hidden = true; });
+    img.addEventListener('error', () => { img.hidden = true; });
+  }
 
   let finished = false;
   const timers = [];
