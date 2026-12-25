@@ -76,8 +76,9 @@ async function loadArt() {
   if (artStarted) return;
   artStarted = true;
   try {
-    const [units, bld] = await Promise.all([loadImage('farmer.webp'), loadImage('buildings.webp')]);
-    for (const [id, im] of [[0, units], [1, bld]]) {
+    const [units, bld, sold, king] = await Promise.all([
+      loadImage('farmer.webp'), loadImage('buildings.webp'), loadImage('soldier.webp'), loadImage('king.webp')]);
+    for (const [id, im] of [[0, units], [1, bld], [2, sold], [3, king]]) {
       const w = im.width, h = im.height;
       const ptr = wasm.art_alloc(w, h);
       const off = document.createElement('canvas');
