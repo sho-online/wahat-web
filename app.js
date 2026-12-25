@@ -60,6 +60,23 @@ async function boot() {
   }
 
   loadEl.style.display = 'none';
+  // resolution pyramid: the 2x map art is fetched in the background, only used when zoomed in
+  setTimeout(loadHiMap, 1500);
+}
+
+async function loadHiMap() {
+  try {
+    const im = await loadImage('map2.webp');
+    const w = im.width, h = im.height;
+    const ptr = wasm.map_alloc(w, h);
+    const view = new Uint8ClampedArray(wasm.memory.buffer, ptr, w * h * 4);
+    const off = document.createElement('canvas');
+    off.width = w; off.height = h;
+    const octx = off.getContext('2d');
+    octx.drawImage(im, 0, 0);
+    view.set(octx.getImageData(0, 0, w, h).data);
+    wasm.map_hi_commit(w, h);
+  } catch (e) { /* no hi level: the 1x map keeps working */ }
 }
 
 let last = 0;
