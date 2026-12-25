@@ -1,4 +1,8 @@
 'use strict';
+// ---- opening sequence settings ----
+const STUDIO_NAME = 'شو';   // shown under «تصميم وتطوير»; change this one line to rename the studio
+const SPLASH_TOTAL_MS = 4600;
+
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d', { alpha: false });
 const loadEl = document.getElementById('load');
@@ -27,25 +31,13 @@ function loadImage(src) {
   });
 }
 
-async function loadMap() {
-  // WebP أول (٧٣٪ أصغر) والـPNG fallback لو المتصفح مش داعم
-  const webpOk = await new Promise((res) => {
-    const im = new Image();
-    im.onload = () => res(true);
-    im.onerror = () => res(false);
-    im.src = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
-  });
-  if (webpOk) { try { return await loadImage('map.webp'); } catch (_) {} }
-  return await loadImage('map.png');
-}
-
 async function boot() {
   const resp = await fetch('wahat_web.wasm');
   const bytes = await resp.arrayBuffer();
   const { instance } = await WebAssembly.instantiate(bytes, {});
   wasm = instance.exports;
 
-  const img = await loadMap();
+  const img = await loadImage('map.webp').catch(() => loadImage('map.png'));
   const mw = img.width, mh = img.height;
   const ptr = wasm.map_alloc(mw, mh);
   const view = new Uint8ClampedArray(wasm.memory.buffer, ptr, mw * mh * 4);
@@ -61,9 +53,13 @@ async function boot() {
   window.addEventListener('resize', () => { if (fit()) wasm.app_resize(canvas.width, canvas.height); });
   window.addEventListener('orientationchange', () => { if (fit()) wasm.app_resize(canvas.width, canvas.height); });
 
+  const qz = new URLSearchParams(location.search).get('zoom');
+  if (qz) {
+    const z = parseFloat(qz);
+    if (z > 0) wasm.app_zoom(z / wasm.app_zoom_level(), canvas.width / 2, canvas.height / 2);
+  }
+
   loadEl.style.display = 'none';
-  last = performance.now();
-  requestAnimationFrame(loop);
 }
 
 let last = 0;
@@ -82,25 +78,67 @@ function loop(now) {
   canvas.addEventListener(ev, (e) => { e.preventDefault(); }, { passive: false });
 });
 
-// ---- touch / pointer ----
+// ---- touch / pointer: one finger pans with momentum, two fingers pinch-zoom ----
+const pointers = new Map();
 let start = null, lastPt = null, moved = false, longTimer = null;
+let pinchPrev = 0;
 const pxScale = () => canvas.width / canvas.getBoundingClientRect().width;
+
+function pinchState() {
+  const pts = [...pointers.values()];
+  if (pts.length < 2) return null;
+  const [a, b] = pts;
+  return {
+    dist: Math.hypot(a.x - b.x, a.y - b.y),
+    mx: (a.x + b.x) / 2,
+    my: (a.y + b.y) / 2,
+  };
+}
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!wasm) return;
   try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (pointers.size === 2) {
+    // second finger down: stop any pan, start pinching
+    moved = true;
+    if (longTimer) { clearTimeout(longTimer); longTimer = null; }
+    const st = pinchState();
+    pinchPrev = st ? st.dist : 0;
+    return;
+  }
+  if (pointers.size > 2) return;
+
   start = { x: e.clientX, y: e.clientY };
   lastPt = { x: e.clientX, y: e.clientY };
   moved = false;
   longTimer = setTimeout(() => {
     longTimer = null;
-    if (!moved && start) { wasm.app_gather(); start = null; }
+    if (!moved && start && pointers.size === 1) { wasm.app_gather(); start = null; }
   }, 450);
 }, { passive: false });
 
 canvas.addEventListener('pointermove', (e) => {
-  if (!start || !wasm) return;
+  if (!wasm || !pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (pointers.size >= 2) {
+    const st = pinchState();
+    if (st && pinchPrev > 0) {
+      const factor = st.dist / pinchPrev;
+      if (Math.abs(factor - 1) > 0.002) {
+        const r = canvas.getBoundingClientRect();
+        const s = canvas.width / r.width;
+        wasm.app_zoom(factor, (st.mx - r.left) * s, (st.my - r.top) * s);
+      }
+      pinchPrev = st.dist;
+    }
+    return;
+  }
+
+  if (!start) return;
   const dx = e.clientX - lastPt.x, dy = e.clientY - lastPt.y;
   if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 8) {
     moved = true;
@@ -115,15 +153,24 @@ canvas.addEventListener('pointermove', (e) => {
 
 function endPointer(e) {
   if (longTimer) { clearTimeout(longTimer); longTimer = null; }
-  if (wasm && start && !moved) {
+  const had = pointers.has(e.pointerId);
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchPrev = 0;
+
+  if (wasm && had && start && !moved && pointers.size === 0) {
     const r = canvas.getBoundingClientRect();
     const s = canvas.width / r.width;
     wasm.app_tap((e.clientX - r.left) * s, (e.clientY - r.top) * s);
   }
-  start = null;
+  if (pointers.size === 0) start = null;
 }
 canvas.addEventListener('pointerup', endPointer);
-canvas.addEventListener('pointercancel', () => { start = null; if (longTimer) { clearTimeout(longTimer); longTimer = null; } });
+canvas.addEventListener('pointercancel', (e) => {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchPrev = 0;
+  if (pointers.size === 0) start = null;
+  if (longTimer) { clearTimeout(longTimer); longTimer = null; }
+});
 
 followBtn.addEventListener('click', () => {
   if (!wasm) return;
@@ -131,4 +178,44 @@ followBtn.addEventListener('click', () => {
   followBtn.classList.toggle('off', !on);
 });
 
-boot().catch((err) => { loadEl.textContent = 'حصل خطأ: ' + err.message; });
+// ---- opening sequence: logo -> blackout -> credit -> game (tap to skip) ----
+function runSplash(done) {
+  const sp = document.getElementById('splash');
+  const logo = document.getElementById('spLogo');
+  const credit = document.getElementById('spCredit');
+  document.getElementById('spStudio').textContent = STUDIO_NAME;
+  document.getElementById('spWord').textContent = STUDIO_NAME;
+
+  const img = document.getElementById('spImg');
+  img.addEventListener('load', () => { img.hidden = false; document.getElementById('spWord').hidden = true; });
+  img.addEventListener('error', () => { img.hidden = true; });
+
+  let finished = false;
+  const timers = [];
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    timers.forEach(clearTimeout);
+    sp.style.opacity = '0';
+    setTimeout(() => { sp.style.display = 'none'; done(); }, 360);
+  };
+
+  requestAnimationFrame(() => { logo.style.opacity = '1'; logo.style.transform = 'scale(1)'; });
+  timers.push(setTimeout(() => { logo.style.opacity = '0'; }, 1500));       // logo out
+  timers.push(setTimeout(() => { credit.style.opacity = '1'; }, 2900));      // after the blackout
+  timers.push(setTimeout(finish, SPLASH_TOTAL_MS));
+
+  sp.addEventListener('pointerdown', finish);
+  window.addEventListener('keydown', finish, { once: true });
+}
+
+let gameReady = false, splashDone = false;
+function startWhenBoth() {
+  if (!gameReady || !splashDone) return;
+  last = performance.now();
+  requestAnimationFrame(loop);
+}
+
+boot().then(() => { gameReady = true; startWhenBoth(); })
+      .catch((err) => { loadEl.textContent = 'حصل خطأ: ' + err.message; });
+runSplash(() => { splashDone = true; startWhenBoth(); });

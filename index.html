@@ -21,6 +21,18 @@
   #hint{color:#cdbfa2;font-size:12px;line-height:1.5;pointer-events:none;text-shadow:0 1px 2px #000}
   #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#f2e6ce;
     font-size:16px;background:#12100d;z-index:5}
+  /* ---- opening sequence ---- */
+  #splash{position:fixed;inset:0;background:#000;z-index:20;display:flex;align-items:center;
+    justify-content:center;transition:opacity .35s ease}
+  #spLogo{display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.9);
+    transition:opacity .9s ease,transform 1.2s cubic-bezier(.2,.8,.2,1)}
+  #spLogo img{max-width:56vw;max-height:26vh;display:block}
+  #spLogo .word{font-size:64px;font-weight:800;letter-spacing:8px;color:#f2e6ce}
+  #spCredit{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;opacity:0;transition:opacity .8s ease;padding:0 28px;text-align:center}
+  #spCredit .l1{color:#cdbfa2;font-size:17px;letter-spacing:2px}
+  #spCredit .l2{color:#f2e6ce;font-size:44px;font-weight:800;letter-spacing:2px}
+  #spCredit .l3{color:#cdbfa2;font-size:16px;line-height:1.9;max-width:330px;margin-top:14px}
 </style>
 </head>
 <body>
@@ -30,6 +42,17 @@
   <div id="hint">اسحب بإصبعك تحرّك الخريطة · اضغط تنقل الفلاح · اضغط مطوّل تجمعه</div>
 </div>
 <div id="load">بيتحمّل…</div>
+<div id="splash">
+  <div id="spLogo">
+    <img id="spImg" src="logo.png" alt="" hidden>
+    <span class="word" id="spWord">SHO</span>
+  </div>
+  <div id="spCredit">
+    <div class="l1">تصميم وتطوير</div>
+    <div class="l2" id="spStudio">شو</div>
+    <div class="l3">اللعبة دي فكرة أصلية من تصميمنا، ومش تقليد لأي لعبة تانية</div>
+  </div>
+</div>
 <script src="app.js"></script>
 </body>
 </html>
