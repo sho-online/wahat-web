@@ -251,3 +251,4 @@ function startWhenBoth() {
 boot().then(() => { gameReady = true; startWhenBoth(); })
       .catch((err) => { loadEl.textContent = 'حصل خطأ: ' + err.message; });
 runSplash(() => { splashDone = true; startWhenBoth(); });
+setTimeout(() => { const h = document.getElementById('hint'); if (h) h.style.opacity = '0'; }, 26000);
