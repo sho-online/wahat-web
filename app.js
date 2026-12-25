@@ -27,13 +27,25 @@ function loadImage(src) {
   });
 }
 
+async function loadMap() {
+  // WebP أول (٧٣٪ أصغر) والـPNG fallback لو المتصفح مش داعم
+  const webpOk = await new Promise((res) => {
+    const im = new Image();
+    im.onload = () => res(true);
+    im.onerror = () => res(false);
+    im.src = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
+  });
+  if (webpOk) { try { return await loadImage('map.webp'); } catch (_) {} }
+  return await loadImage('map.png');
+}
+
 async function boot() {
   const resp = await fetch('wahat_web.wasm');
   const bytes = await resp.arrayBuffer();
   const { instance } = await WebAssembly.instantiate(bytes, {});
   wasm = instance.exports;
 
-  const img = await loadImage('map.png');
+  const img = await loadMap();
   const mw = img.width, mh = img.height;
   const ptr = wasm.map_alloc(mw, mh);
   const view = new Uint8ClampedArray(wasm.memory.buffer, ptr, mw * mh * 4);
