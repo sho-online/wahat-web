@@ -37,6 +37,9 @@ async function boot() {
   const { instance } = await WebAssembly.instantiate(bytes, {});
   wasm = instance.exports;
 
+  // sprite pack is a separate download, not compiled into the wasm
+  await fetchPack('assets_web.pak', false);
+
   const img = await loadImage('map.webp').catch(() => loadImage('map.png'));
   const mw = img.width, mh = img.height;
   const ptr = wasm.map_alloc(mw, mh);
@@ -61,7 +64,17 @@ async function boot() {
 
   loadEl.style.display = 'none';
   // resolution pyramid: the 2x map art is fetched in the background, only used when zoomed in
-  setTimeout(loadHiMap, 1500);
+  setTimeout(() => {
+    loadHiMap();
+    fetchPack('assets_web2x.pak', true).catch(() => {});
+  }, 1500);
+}
+
+async function fetchPack(url, merge) {
+  const buf = await (await fetch(url)).arrayBuffer();
+  const ptr = wasm.pak_alloc(buf.byteLength);
+  new Uint8Array(wasm.memory.buffer, ptr, buf.byteLength).set(new Uint8Array(buf));
+  if (merge) wasm.pak_merge(buf.byteLength); else wasm.pak_commit(buf.byteLength);
 }
 
 async function loadHiMap() {
