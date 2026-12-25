@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#12100d">
+<title>RTS prototype</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#12100d;overflow:hidden;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #c{display:block;width:100%;height:100%;touch-action:none;background:#12100d}
+  #bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;
+    justify-content:space-between;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top,rgba(10,9,7,.85),rgba(10,9,7,0));pointer-events:none}
+  .btn{pointer-events:auto;border:1px solid #8c7440;background:rgba(14,16,19,.9);color:#f2e6ce;
+    font-size:15px;font-weight:700;padding:10px 16px;border-radius:10px;font-family:inherit}
+  .btn.off{opacity:.45}
+  #hint{color:#cdbfa2;font-size:12px;line-height:1.5;pointer-events:none;text-shadow:0 1px 2px #000}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#f2e6ce;
+    font-size:16px;background:#12100d;z-index:5}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="bar">
+  <button id="follow" class="btn">متابعة الفلاح</button>
+  <div id="hint">اسحب بإصبعك تحرّك الخريطة · اضغط تنقل الفلاح · اضغط مطوّل تجمعه</div>
+</div>
+<div id="load">بيتحمّل…</div>
+<script src="app.js"></script>
+</body>
+</html>
