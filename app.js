@@ -229,7 +229,7 @@ function runSplash(done) {
     finished = true;
     timers.forEach(clearTimeout);
     sp.style.opacity = '0';
-    setTimeout(() => { sp.style.display = 'none'; done(); }, 360);
+    setTimeout(() => { sp.style.display = 'none'; sp.remove(); done(); }, 360);
   };
 
   requestAnimationFrame(() => { logo.style.opacity = '1'; logo.style.transform = 'scale(1)'; });
@@ -251,4 +251,4 @@ function startWhenBoth() {
 boot().then(() => { gameReady = true; startWhenBoth(); })
       .catch((err) => { loadEl.textContent = 'حصل خطأ: ' + err.message; });
 runSplash(() => { splashDone = true; startWhenBoth(); });
-setTimeout(() => { const h = document.getElementById('hint'); if (h) h.style.opacity = '0'; }, 26000);
+
