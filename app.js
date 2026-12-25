@@ -63,11 +63,31 @@ async function boot() {
   }
 
   loadEl.style.display = 'none';
-  // resolution pyramid: the 2x map art is fetched in the background, only used when zoomed in
-  setTimeout(() => {
-    loadHiMap();
-    fetchPack('assets_web2x.pak', true).catch(() => {});
-  }, 1500);
+  // the art pack (farmer + buildings) is fetched in the background, never in the first load:
+  // the game is already playable and the units swap over the moment it lands
+  setTimeout(loadArt, 400);
+  // resolution pyramid: the 2x map art is fetched in the background, only used when zoomed in.
+  // the 2x sprite pack is gone: units and buildings come from the art sheet now
+  setTimeout(loadHiMap, 1500);
+}
+
+let artStarted = false;
+async function loadArt() {
+  if (artStarted) return;
+  artStarted = true;
+  try {
+    const [units, bld] = await Promise.all([loadImage('farmer.webp'), loadImage('buildings.webp')]);
+    for (const [id, im] of [[0, units], [1, bld]]) {
+      const w = im.width, h = im.height;
+      const ptr = wasm.art_alloc(w, h);
+      const off = document.createElement('canvas');
+      off.width = w; off.height = h;
+      const octx = off.getContext('2d');
+      octx.drawImage(im, 0, 0);
+      new Uint8ClampedArray(wasm.memory.buffer, ptr, w * h * 4).set(octx.getImageData(0, 0, w, h).data);
+      wasm.art_commit(id, w, h);
+    }
+  } catch (e) { /* no art: the placeholder sprites keep working */ }
 }
 
 async function fetchPack(url, merge) {
